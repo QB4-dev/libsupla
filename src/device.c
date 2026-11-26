@@ -271,25 +271,41 @@ static void supla_dev_on_get_channel_functions_result(supla_dev_t *dev, TSD_Chan
     }
 }
 
+static void supla_dev_dispatch_channel_config(supla_dev_t *dev, TSD_ChannelConfig *ch_cfg)
+{
+    supla_channel_t *ch = supla_dev_get_channel_by_num(dev, ch_cfg->ChannelNumber);
+
+    if (!ch) {
+        supla_log(LOG_ERR, "channel[%d] not found", ch_cfg->ChannelNumber);
+        return;
+    }
+
+    supla_channel_set_active_function(ch, ch_cfg->Func);
+    if (ch_cfg->ConfigType == SUPLA_CONFIG_TYPE_DEFAULT) {
+        if (ch->config.on_config_recv)
+            ch->config.on_config_recv(ch, ch_cfg);
+    } else if (ch_cfg->ConfigType == SUPLA_CONFIG_TYPE_WEEKLY_SCHEDULE ||
+               ch_cfg->ConfigType == SUPLA_CONFIG_TYPE_ALT_WEEKLY_SCHEDULE) {
+        if (ch->config.on_sched_recv)
+            ch->config.on_sched_recv(ch, ch_cfg);
+    } else {
+        supla_log(LOG_WARNING, "ch[%d] received unsupported config type=%d",
+                  ch_cfg->ChannelNumber, ch_cfg->ConfigType);
+    }
+}
+
 static void supla_dev_on_srv_set_channel_config(supla_dev_t *dev, TSD_ChannelConfig *ch_cfg)
 {
     supla_log(LOG_DEBUG, "Received set channel config from server: ch[%d] type=%d func=%d size=%d",
               ch_cfg->ChannelNumber, ch_cfg->ConfigType, ch_cfg->Func, ch_cfg->ConfigSize);
-
-    supla_channel_t *ch = supla_dev_get_channel_by_num(dev, ch_cfg->ChannelNumber);
-    if (ch) {
-        supla_channel_set_active_function(ch, ch_cfg->Func);
-        if (ch->config.on_config_recv)
-            ch->config.on_config_recv(ch, ch_cfg);
-    } else {
-        supla_log(LOG_ERR, "channel[%d] not found", ch_cfg->ChannelNumber);
-    }
+    supla_dev_dispatch_channel_config(dev, ch_cfg);
 }
 
 static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_ChannelConfig *ch_cfg)
 {
     supla_log(LOG_DEBUG, "Received get channel config result from server: ch[%d] type=%d func=%d size=%d",
               ch_cfg->ChannelNumber, ch_cfg->ConfigType, ch_cfg->Func, ch_cfg->ConfigSize);
+    supla_dev_dispatch_channel_config(dev, ch_cfg);
 }
 
 static void supla_dev_on_set_channel_config_result(supla_dev_t *dev, TSDS_SetChannelConfigResult *result)
@@ -954,6 +970,7 @@ static int supla_dev_sync_channel_configurations(supla_dev_t *dev)
     supla_channel_t *ch;
     TDS_GetChannelConfigRequest req = {};
     TSDS_SetChannelConfig set_req = {};
+    int active_function;
 
     STAILQ_FOREACH(ch, &dev->channels, channels)
     {
@@ -973,7 +990,10 @@ static int supla_dev_sync_channel_configurations(supla_dev_t *dev)
         }
         /* if channel has config set callback */
         if (ch->config.on_config_set) {
-            req.ChannelNumber = supla_channel_get_assigned_number(ch);
+            memset(&set_req, 0, sizeof(set_req));
+            set_req.ChannelNumber = supla_channel_get_assigned_number(ch);
+            supla_channel_get_active_function(ch, &active_function);
+            set_req.Func = active_function;
             ch->config.on_config_set(ch, &set_req);
             srpc_ds_async_set_channel_config_request(dev->srpc, &set_req);
         }
