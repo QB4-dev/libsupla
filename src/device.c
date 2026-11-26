@@ -954,6 +954,7 @@ static int supla_dev_sync_channel_configurations(supla_dev_t *dev)
     supla_channel_t *ch;
     TDS_GetChannelConfigRequest req = {};
     TSDS_SetChannelConfig set_req = {};
+    int active_function;
 
     STAILQ_FOREACH(ch, &dev->channels, channels)
     {
@@ -973,7 +974,10 @@ static int supla_dev_sync_channel_configurations(supla_dev_t *dev)
         }
         /* if channel has config set callback */
         if (ch->config.on_config_set) {
-            req.ChannelNumber = supla_channel_get_assigned_number(ch);
+            memset(&set_req, 0, sizeof(set_req));
+            set_req.ChannelNumber = supla_channel_get_assigned_number(ch);
+            supla_channel_get_active_function(ch, &active_function);
+            set_req.Func = active_function;
             ch->config.on_config_set(ch, &set_req);
             srpc_ds_async_set_channel_config_request(dev->srpc, &set_req);
         }

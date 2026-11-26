@@ -72,6 +72,7 @@ supla_channel_t *supla_channel_create(const supla_channel_config_t *config)
     case SUPLA_CHANNELTYPE_VALVE_PERCENTAGE:
     case SUPLA_CHANNELTYPE_GENERAL_PURPOSE_MEASUREMENT:
     case SUPLA_CHANNELTYPE_ENGINE:
+    case SUPLA_CHANNELTYPE_HVAC:
         ch->supla_val = malloc(sizeof(supla_value_t));
         if (ch->supla_val == NULL)
             goto malloc_failed;
