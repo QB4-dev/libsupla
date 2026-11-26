@@ -105,6 +105,15 @@ supla_channel_t *supla_channel_create(const supla_channel_config_t *config)
     default:
         break;
     }
+
+    if ((ch->config.flags & SUPLA_CHANNEL_FLAG_COUNTDOWN_TIMER_SUPPORTED) &&
+        ch->supla_extval == NULL) {
+        ch->supla_extval = malloc(sizeof(supla_extended_value_t));
+        if (ch->supla_extval == NULL)
+            goto malloc_failed;
+        supla_extval_init(ch->supla_extval, ch->config.sync_values_onchange);
+    }
+
     return ch;
 
 malloc_failed:
@@ -338,14 +347,16 @@ int supla_channel_set_timer_state_extvalue(supla_channel_t *ch, TTimerState_Exte
 {
     assert(NULL != ch);
 
-    if (ch->config.type != SUPLA_CHANNELTYPE_RELAY) {
+    if (ch->config.type != SUPLA_CHANNELTYPE_RELAY &&
+        ch->config.type != SUPLA_CHANNELTYPE_HVAC) {
         supla_log(LOG_ERR, "ch[%d] cannot set timer extvalue: bad channel type", ch->number);
         return SUPLA_RESULTCODE_CHANNEL_CONFLICT;
     }
 
-    TSuplaChannelExtendedValue extval;
+    TSuplaChannelExtendedValue extval = {};
 
-    extval.type = EV_TYPE_TIMER_STATE_V1;
+    extval.type = ch->config.type == SUPLA_CHANNELTYPE_HVAC ? EV_TYPE_TIMER_STATE_V1_SEC :
+                                                              EV_TYPE_TIMER_STATE_V1;
     extval.size = sizeof(TTimerState_ExtendedValue);
     memcpy(extval.value, tsev, extval.size);
     return supla_channel_set_extval(ch, &extval);
