@@ -303,8 +303,37 @@ static void supla_dev_on_srv_set_channel_config(supla_dev_t *dev, TSD_ChannelCon
 
 static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_ChannelConfig *ch_cfg)
 {
+    supla_channel_t *ch;
+    int              rc;
+
     supla_log(LOG_DEBUG, "Received get channel config result from server: ch[%d] type=%d func=%d size=%d",
               ch_cfg->ChannelNumber, ch_cfg->ConfigType, ch_cfg->Func, ch_cfg->ConfigSize);
+
+    if (ch_cfg->ConfigType == SUPLA_CONFIG_TYPE_WEEKLY_SCHEDULE && ch_cfg->ConfigSize == 0) {
+        ch = supla_dev_get_channel_by_num(dev, ch_cfg->ChannelNumber);
+        if (ch && ch->config.on_sched_set) {
+            TSDS_SetChannelConfig set_req = {};
+            set_req.ChannelNumber = ch_cfg->ChannelNumber;
+            set_req.Func = ch_cfg->Func;
+            set_req.ConfigType = ch_cfg->ConfigType;
+            rc = ch->config.on_sched_set(ch, &set_req);
+            if (rc == SUPLA_RESULT_TRUE && set_req.ConfigSize > 0) {
+                supla_log(LOG_INFO, "ch[%d] server has no weekly schedule; sending device default",
+                          ch_cfg->ChannelNumber);
+                rc = srpc_ds_async_set_channel_config_request(dev->srpc, &set_req);
+                if (rc == SUPLA_RESULT_FALSE)
+                    supla_log(LOG_ERR, "ch[%d] failed to send default weekly schedule: %d",
+                              ch_cfg->ChannelNumber, rc);
+                return;
+            }
+            if (rc != SUPLA_RESULT_FALSE) {
+                supla_log(LOG_ERR, "ch[%d] failed to prepare default weekly schedule: %d",
+                          ch_cfg->ChannelNumber, rc);
+                return;
+            }
+        }
+    }
+
     supla_dev_dispatch_channel_config(dev, ch_cfg);
 }
 

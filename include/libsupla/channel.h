@@ -186,6 +186,7 @@ typedef struct supla_channel_config {
     supla_channel_set_config_handler_t on_config_set;  //on set channel config request
     supla_channel_get_config_handler_t on_config_recv; //on default config received from server
     supla_channel_get_config_handler_t on_sched_recv;  //on schedule received from server
+    supla_channel_set_config_handler_t on_sched_set;   //provide initial schedule if server has none
 
     void *data; //channel context data defined by user
 } supla_channel_config_t;
