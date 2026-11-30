@@ -286,6 +286,18 @@ int supla_channel_get_active_function(supla_channel_t *ch, int *function);
 int supla_channel_set_active_function(supla_channel_t *ch, int function);
 
 int supla_channel_set_value(supla_channel_t *ch, void *value, size_t len);
+/**
+ * @brief Copy the current local channel value.
+ *
+ * The caller must provide the value type and length corresponding to the
+ * channel type. The value is copied while holding the channel lock.
+ *
+ * @param[in] ch Given channel
+ * @param[out] value Buffer to receive the value
+ * @param[in] len Number of bytes to copy, at most SUPLA_CHANNELVALUE_SIZE
+ * @return SUPLA_RESULT_TRUE on success or SUPLA_RESULT_FALSE if invalid
+ */
+int supla_channel_get_value(supla_channel_t *ch, void *value, size_t len);
 int supla_channel_set_binary_value(supla_channel_t *ch, uint8_t value);
 int supla_channel_set_double_value(supla_channel_t *ch, double value);
 int supla_channel_set_humidtemp_value(supla_channel_t *ch, double humid, double temp);

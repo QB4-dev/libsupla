@@ -242,6 +242,17 @@ int supla_channel_set_value(supla_channel_t *ch, void *value, size_t len)
     return rc;
 }
 
+int supla_channel_get_value(supla_channel_t *ch, void *value, size_t len)
+{
+    if (!ch || !value || len > SUPLA_CHANNELVALUE_SIZE || !ch->supla_val)
+        return SUPLA_RESULT_FALSE;
+
+    lck_lock(ch->lck);
+    memcpy(value, ch->supla_val->data.value, len);
+    lck_unlock(ch->lck);
+    return SUPLA_RESULT_TRUE;
+}
+
 int supla_channel_set_binary_value(supla_channel_t *ch, uint8_t value)
 {
     //TODO check channel type
