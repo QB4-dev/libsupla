@@ -36,4 +36,26 @@ void test_channel_get_active_function(void)
 	TEST_ASSERT_EQUAL_INT(SUPLA_RESULT_TRUE,supla_channel_get_active_function(temp_channel,&active_functions));
 }
 
+void test_channel_get_value(void)
+{
+	unsigned char expected[] = {0x12, 0x34, 0x56};
+	unsigned char actual[sizeof(expected)] = {0};
+
+	TEST_ASSERT_EQUAL_INT(SUPLA_RESULT_TRUE,
+			      supla_channel_set_value(temp_channel, expected, sizeof(expected)));
+	TEST_ASSERT_EQUAL_INT(SUPLA_RESULT_TRUE,
+			      supla_channel_get_value(temp_channel, actual, sizeof(actual)));
+	TEST_ASSERT_EQUAL_MEMORY(expected, actual, sizeof(expected));
+}
+
+void test_channel_get_value_rejects_invalid_arguments(void)
+{
+	unsigned char actual;
+
+	TEST_ASSERT_EQUAL_INT(SUPLA_RESULT_FALSE, supla_channel_get_value(NULL, &actual, 1));
+	TEST_ASSERT_EQUAL_INT(SUPLA_RESULT_FALSE, supla_channel_get_value(temp_channel, NULL, 1));
+	TEST_ASSERT_EQUAL_INT(SUPLA_RESULT_FALSE,
+			      supla_channel_get_value(temp_channel, &actual, SUPLA_CHANNELVALUE_SIZE + 1));
+}
+
 #endif // TEST

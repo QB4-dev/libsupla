@@ -332,8 +332,8 @@ char SRPC_ICACHE_FLASH srpc_iterate(void *_srpc) {
     return lck_unlock_r(srpc->lck, SUPLA_RESULT_FALSE);
   }
 
-  if (SUPLA_RESULT_TRUE ==
-      (result = sproto_pop_in_sdp(srpc->proto, &srpc->sdp))) {
+  while (SUPLA_RESULT_TRUE ==
+         (result = sproto_pop_in_sdp(srpc->proto, &srpc->sdp))) {
 #ifndef __EH_DISABLED
     raise_event = sproto_in_dataexists(srpc->proto) == 1 ? 1 : 0;
 #endif /*__EH_DISABLED*/
@@ -362,7 +362,9 @@ char SRPC_ICACHE_FLASH srpc_iterate(void *_srpc) {
     }
 #endif /*SRPC_WITHOUT_IN_QUEUE*/
 
-  } else if (result != SUPLA_RESULT_FALSE) {
+  }
+
+  if (result != SUPLA_RESULT_FALSE) {
     if (result == (char)SUPLA_RESULT_VERSION_ERROR) {
       if (srpc->params.on_version_error) {
         version = srpc->sdp.version;
