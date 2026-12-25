@@ -309,7 +309,7 @@ static void supla_dev_on_srv_set_channel_config(supla_dev_t *dev, TSD_ChannelCon
 static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_ChannelConfig *ch_cfg)
 {
     supla_channel_t *ch;
-    int rc;
+    int              rc;
 
     supla_log(LOG_DEBUG, "Received get channel config result from server: ch[%d] type=%d func=%d size=%d",
               ch_cfg->ChannelNumber, ch_cfg->ConfigType, ch_cfg->Func, ch_cfg->ConfigSize);
@@ -321,7 +321,8 @@ static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_Channel
         if (ch && ch->config.on_sched_set) {
             TSDS_SetChannelConfig *set_req = calloc(1, sizeof(*set_req));
             if (!set_req) {
-                supla_log(LOG_ERR, "ch[%d] can't allocate default schedule request", ch_cfg->ChannelNumber);
+                supla_log(LOG_ERR, "ch[%d] can't allocate default schedule request",
+                          ch_cfg->ChannelNumber);
                 return;
             }
             set_req->ChannelNumber = ch_cfg->ChannelNumber;
@@ -329,16 +330,19 @@ static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_Channel
             set_req->ConfigType = ch_cfg->ConfigType;
             rc = ch->config.on_sched_set(ch, set_req);
             if (rc == SUPLA_RESULT_TRUE && set_req->ConfigSize > 0) {
-                supla_log(LOG_INFO, "ch[%d] server has no schedule; sending device default", ch_cfg->ChannelNumber);
+                supla_log(LOG_INFO, "ch[%d] server has no schedule; sending device default",
+                          ch_cfg->ChannelNumber);
                 rc = srpc_ds_async_set_channel_config_request(dev->srpc, set_req);
                 if (rc == SUPLA_RESULT_FALSE)
-                    supla_log(LOG_ERR, "ch[%d] failed to send default schedule: %d", ch_cfg->ChannelNumber, rc);
+                    supla_log(LOG_ERR, "ch[%d] failed to send default schedule: %d",
+                              ch_cfg->ChannelNumber, rc);
                 free(set_req);
                 return;
             }
             free(set_req);
             if (rc != SUPLA_RESULT_FALSE) {
-                supla_log(LOG_ERR, "ch[%d] failed to prepare default schedule: %d", ch_cfg->ChannelNumber, rc);
+                supla_log(LOG_ERR, "ch[%d] failed to prepare default schedule: %d",
+                          ch_cfg->ChannelNumber, rc);
                 return;
             }
         }
