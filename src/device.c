@@ -240,6 +240,10 @@ static void supla_dev_on_calcfg_request(supla_dev_t *dev, TSD_DeviceCalCfgReques
             if (dev->on_restart_from_server)
                 dev->on_restart_from_server(dev);
             break;
+        case SUPLA_CALCFG_CMD_IDENTIFY_DEVICE:
+            if (dev->on_identify)
+                dev->on_identify(dev);
+            break;
         default:
             result.Result = SUPLA_CALCFG_RESULT_NOT_SUPPORTED;
             break;
@@ -291,8 +295,7 @@ static void supla_dev_dispatch_channel_config(supla_dev_t *dev, TSD_ChannelConfi
         if (ch->config.on_sched_recv)
             ch->config.on_sched_recv(ch, ch_cfg);
     } else {
-        supla_log(LOG_WARNING, "ch[%d] received unsupported config type=%d",
-                  ch_cfg->ChannelNumber, ch_cfg->ConfigType);
+        supla_log(LOG_WARNING, "ch[%d] received unsupported config type=%d", ch_cfg->ChannelNumber, ch_cfg->ConfigType);
     }
 }
 
@@ -739,6 +742,18 @@ int supla_dev_set_server_req_restart_callback(supla_dev_t *dev, on_restart_from_
     lck_lock(dev->lck);
     dev->flags |= SUPLA_DEVICE_FLAG_CALCFG_RESTART_DEVICE;
     dev->on_restart_from_server = callback;
+    lck_unlock(dev->lck);
+
+    return SUPLA_RESULT_TRUE;
+}
+
+int supla_dev_set_identify_callback(supla_dev_t *dev, on_identify_callback_t callback)
+{
+    assert(NULL != dev);
+
+    lck_lock(dev->lck);
+    dev->flags |= SUPLA_DEVICE_FLAG_CALCFG_IDENTIFY_DEVICE;
+    dev->on_identify = callback;
     lck_unlock(dev->lck);
 
     return SUPLA_RESULT_TRUE;
