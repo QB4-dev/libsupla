@@ -240,6 +240,10 @@ static void supla_dev_on_calcfg_request(supla_dev_t *dev, TSD_DeviceCalCfgReques
             if (dev->on_restart_from_server)
                 dev->on_restart_from_server(dev);
             break;
+        case SUPLA_CALCFG_CMD_IDENTIFY_DEVICE:
+            if (dev->on_identify)
+                dev->on_identify(dev);
+            break;
         default:
             result.Result = SUPLA_CALCFG_RESULT_NOT_SUPPORTED;
             break;
@@ -291,8 +295,7 @@ static void supla_dev_dispatch_channel_config(supla_dev_t *dev, TSD_ChannelConfi
         if (ch->config.on_sched_recv)
             ch->config.on_sched_recv(ch, ch_cfg);
     } else {
-        supla_log(LOG_WARNING, "ch[%d] received unsupported config type=%d",
-                  ch_cfg->ChannelNumber, ch_cfg->ConfigType);
+        supla_log(LOG_WARNING, "ch[%d] received unsupported config type=%d", ch_cfg->ChannelNumber, ch_cfg->ConfigType);
     }
 }
 
@@ -306,7 +309,7 @@ static void supla_dev_on_srv_set_channel_config(supla_dev_t *dev, TSD_ChannelCon
 static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_ChannelConfig *ch_cfg)
 {
     supla_channel_t *ch;
-    int              rc;
+    int rc;
 
     supla_log(LOG_DEBUG, "Received get channel config result from server: ch[%d] type=%d func=%d size=%d",
               ch_cfg->ChannelNumber, ch_cfg->ConfigType, ch_cfg->Func, ch_cfg->ConfigSize);
@@ -318,8 +321,7 @@ static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_Channel
         if (ch && ch->config.on_sched_set) {
             TSDS_SetChannelConfig *set_req = calloc(1, sizeof(*set_req));
             if (!set_req) {
-                supla_log(LOG_ERR, "ch[%d] can't allocate default schedule request",
-                          ch_cfg->ChannelNumber);
+                supla_log(LOG_ERR, "ch[%d] can't allocate default schedule request", ch_cfg->ChannelNumber);
                 return;
             }
             set_req->ChannelNumber = ch_cfg->ChannelNumber;
@@ -327,19 +329,16 @@ static void supla_dev_on_get_channel_config_result(supla_dev_t *dev, TSD_Channel
             set_req->ConfigType = ch_cfg->ConfigType;
             rc = ch->config.on_sched_set(ch, set_req);
             if (rc == SUPLA_RESULT_TRUE && set_req->ConfigSize > 0) {
-                supla_log(LOG_INFO, "ch[%d] server has no schedule; sending device default",
-                          ch_cfg->ChannelNumber);
+                supla_log(LOG_INFO, "ch[%d] server has no schedule; sending device default", ch_cfg->ChannelNumber);
                 rc = srpc_ds_async_set_channel_config_request(dev->srpc, set_req);
                 if (rc == SUPLA_RESULT_FALSE)
-                    supla_log(LOG_ERR, "ch[%d] failed to send default schedule: %d",
-                              ch_cfg->ChannelNumber, rc);
+                    supla_log(LOG_ERR, "ch[%d] failed to send default schedule: %d", ch_cfg->ChannelNumber, rc);
                 free(set_req);
                 return;
             }
             free(set_req);
             if (rc != SUPLA_RESULT_FALSE) {
-                supla_log(LOG_ERR, "ch[%d] failed to prepare default schedule: %d",
-                          ch_cfg->ChannelNumber, rc);
+                supla_log(LOG_ERR, "ch[%d] failed to prepare default schedule: %d", ch_cfg->ChannelNumber, rc);
                 return;
             }
         }
@@ -739,6 +738,18 @@ int supla_dev_set_server_req_restart_callback(supla_dev_t *dev, on_restart_from_
     lck_lock(dev->lck);
     dev->flags |= SUPLA_DEVICE_FLAG_CALCFG_RESTART_DEVICE;
     dev->on_restart_from_server = callback;
+    lck_unlock(dev->lck);
+
+    return SUPLA_RESULT_TRUE;
+}
+
+int supla_dev_set_identify_callback(supla_dev_t *dev, on_identify_callback_t callback)
+{
+    assert(NULL != dev);
+
+    lck_lock(dev->lck);
+    dev->flags |= SUPLA_DEVICE_FLAG_CALCFG_IDENTIFY_DEVICE;
+    dev->on_identify = callback;
     lck_unlock(dev->lck);
 
     return SUPLA_RESULT_TRUE;
